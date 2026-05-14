@@ -42,8 +42,8 @@ def run_batch_inference(args):
     print("Running UVQ 1.0 batch inference. FPS argument is ignored (uses 5fps).")
   else:
     return  # Should not happen
-  if args.device == "cuda":
-    model.cuda()
+  if args.device != "cpu":
+    model.to(args.device)
 
   try:
     with open(args.input, "r") as f:
@@ -159,8 +159,8 @@ def run_single_inference(args):
 
   if args.model_version == "1.5":
     uvq_inference = uvq1p5.UVQ1p5()
-    if args.device == "cuda":
-      uvq_inference.cuda()
+    if args.device != "cpu":
+      uvq_inference.to(args.device)
 
     results = uvq_inference.infer(
         video_filename,
@@ -173,8 +173,8 @@ def run_single_inference(args):
     )
   elif args.model_version == "1.0":
     uvq_inference = uvq1p0.UVQ1p0()
-    if args.device == "cuda":
-      uvq_inference.cuda()
+    if args.device != "cpu":
+      uvq_inference.to(args.device)
     # UVQ1.0 infer doesn't support fps or padding args.
     # It uses its own video reader, which has fixed 5 fps sampling.
     # If fps is passed for 1.0, it will be ignored by 1.0 infer method.
@@ -208,6 +208,10 @@ def main():
 
   if args.device == "cuda" and not torch.cuda.is_available():
     print("Error: CUDA is not available, please use --device cpu")
+    return
+
+  if args.device == "mps" and not torch.backends.mps.is_available():
+    print("Error: MPS is not available, please use --device cpu")
     return
 
   if args.input.endswith(".txt"):
@@ -266,8 +270,8 @@ def setup_parser():
       "--device",
       type=str,
       default="cpu",
-      choices=["cpu", "cuda"],
-      help="Device to run inference on (e.g., 'cpu' or 'cuda').",
+      choices=["cpu", "cuda", "mps"],
+      help="Device to run inference on (e.g., 'cpu', 'cuda', or 'mps').",
   )
   parser.add_argument(
       "--fps",
